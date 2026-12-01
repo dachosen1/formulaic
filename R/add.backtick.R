@@ -10,10 +10,9 @@
 
 add.backtick <- function(x, include.backtick = "as.needed", dat = NULL){
 
-  original.format.dt <- FALSE
   len.x <- length(x)
   if(include.backtick == "all"){
-    w <- 1:len.x
+    w <- seq_len(len.x)
   }
   if (include.backtick == "as.needed") {
     if(is.null(dat)){
@@ -23,13 +22,12 @@ add.backtick <- function(x, include.backtick = "as.needed", dat = NULL){
       #require(data.table)
 
       if(is.data.frame(dat)){
-        original.format.dt <- is.data.table(x = dat)
+        dat <- data.table::copy(data.table::as.data.table(dat))
       }
-      data.table::setDT(dat)
 
       requires.backtick <- logical(length = len.x)
 
-      for(i in 1:len.x){
+      for(i in seq_len(len.x)){
         value.exists <- !is.null(tryCatch(expr = unique(eval(parse(text = sprintf("dat[, `%s`]", eval((eval(x[i]))))))), error = function(e) return(NULL)))
 
         if(value.exists == TRUE & x[i] != make.names(x[i])){
@@ -40,12 +38,6 @@ add.backtick <- function(x, include.backtick = "as.needed", dat = NULL){
     }
 
   }
-  if(is.data.frame(x = dat)){
-    if(!original.format.dt){
-      setDF(x = dat)
-    }
-  }
-
   if (length(w) > 0) {
     x[w] <- sprintf("`%s`", x[w])
   }

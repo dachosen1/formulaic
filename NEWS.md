@@ -2,9 +2,12 @@
 
 ### New features:
 * create.formula: Added support for one-sided formulas by setting `outcome.name = NULL`. One-sided formulas (e.g., `~ x1 + x2`) are used by many R functions including `xtabs()`, `model.matrix()`, `matchit()`, `weightit()`, `cor.test()`, and others.
+* reduce.existing.formula: Added support for one-sided formulas (e.g., `~ x1 + x2`).
 
 ### Bug fixes:
 * Fixed `create.formula()` crash when `outcome.name = NULL` is combined with `reduce = TRUE`.
+* `create.formula()` no longer modifies the caller's data.frame in place.
+* Non-character `outcome.name`, `input.names`, or `input.patterns` now error clearly instead of failing downstream.
 
 ### R compatibility:
 * Minimum R version is now 4.0.0.

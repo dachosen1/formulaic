@@ -189,3 +189,30 @@ test_that('one-sided formula with . for all columns', {
   expect_s3_class(one.sided.7$formula, "formula")
   expect_true(length(all.vars(one.sided.7$formula)) == ncol(dd))
 })
+
+test_that('non-character inputs error', {
+  expect_error(formulaic::create.formula(outcome.name = 5, input.names = "x"))
+  expect_error(formulaic::create.formula(outcome.name = "y", input.names = 5))
+  expect_error(
+    formulaic::create.formula(
+      outcome.name = "y",
+      input.names = "x",
+      input.patterns = 5
+    )
+  )
+})
+
+test_that('caller data.frame is not modified', {
+  df <- data.frame(x = rnorm(20), w = rnorm(20), y = rnorm(20))
+  formulaic::create.formula(
+    outcome.name = "y",
+    input.names = c("x", "w"),
+    dat = df
+  )
+  expect_true(is.data.frame(df))
+  expect_false(data.table::is.data.table(df))
+})
+
+test_that('add.backtick handles empty input', {
+  expect_equal(length(formulaic::add.backtick(character(0))), 0L)
+})

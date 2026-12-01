@@ -1,12 +1,19 @@
 # formulaic 0.0.9
 
 ### New features:
-* create.formula: Added support for one-sided formulas by setting `outcome.name = NULL`. One-sided formulas (e.g., `~ x1 + x2`) are used by many R functions including `xtabs()`, `model.matrix()`, `matchit()`, `weightit()`, `cor.test()`, `pairs()`, and others.
+* create.formula: Added support for one-sided formulas by setting `outcome.name = NULL`. One-sided formulas (e.g., `~ x1 + x2`) are used by many R functions including `xtabs()`, `model.matrix()`, `matchit()`, `weightit()`, `cor.test()`, and others.
+
+### Bug fixes:
+* Fixed `create.formula()` crash when `outcome.name = NULL` is combined with `reduce = TRUE`.
+
+### R compatibility:
+* Minimum R version is now 4.0.0.
 
 ### Documentation:
 * Added one-sided formula examples to README
 * Added "One-Sided Formulas" section to package vignette
 * Updated `outcome.name` parameter documentation
+* Fixed vignette examples that passed the result list to `lm()` instead of the formula, plus other vignette corrections
 
 # formulaic 0.0.8
 

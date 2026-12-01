@@ -5,8 +5,9 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
   schedule:
-    - cron: '0 0 1 * *'  # every first of the month    
+    - cron: '0 0 1 * *'  # every first of the month
     
 name: R-CMD-check
 

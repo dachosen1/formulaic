@@ -1,6 +1,6 @@
 Package: formulaic
 Title: Dynamic Generation and Quality Checks of Formula Objects
-Version: 1.0.0
+Version: 0.0.9
 Authors@R: c(
     person("David", "Shilane", , "david.shilane@columbia.edu", c("aut")),
     person("Anderson", "Nelson", , "an2908@columbia.edu", c("aut","ctb","cre")),

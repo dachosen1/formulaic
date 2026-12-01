@@ -14,7 +14,6 @@ BugReports: https://github.com/dachosen1/formulaic/issues
 License: GPL-3 
 Encoding: UTF-8
 LazyData: TRUE
-RoxygenNote: 7.3.2
 Imports: 
     data.table, 
     methods
@@ -25,3 +24,4 @@ Suggests:
     covr
 VignetteBuilder: knitr
 Config/Needs/coverage: covr, xml2
+Config/roxygen2/version: 8.1.1

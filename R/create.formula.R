@@ -2,15 +2,15 @@
 #'
 #' Create formula is a tool to automatically create a formula object from a provided variable and output names. Reduces the time required to manually input variables for modeling. Output can be used in linear regression, random forest, neural network etc. Create formula becomes useful when modeling data with multiple features. Reduces the time required for modeling and implementation :
 
-#' @param outcome.name A character value specifying the name of the formula's outcome variable. In this version, only a single outcome may be ed. The first entry of outcome.name will be used to build the formula. When NULL, a one-sided formula is created (e.g., ~ x1 + x2), which is useful for functions like xtabs(), model.matrix(), matchit(), and others that accept one-sided formulas.
-#' @param input.names The names of the variables with the full names delineated. User can specify '.' or 'all' to e all the column variables.
-#' @param input.patterns es additional input variables. The user may enter patterns -- e.g. to e every variable with a name that es the pattern. Multiple patterns may be ed as a character vector. However, each pattern may not contain spaces and is otherwise subject to the same limits on patterns as used in the grep function.
-#' @param dat User can specify a data.frame object that will be used to remove any variables that are not listed in names(dat. As default it is set as NULL. In this case, the formula is created simply from the outcome.name and input.names.
-#' @param interactions A list of character vectors. Each character vector es the names of the variables that form a single interaction. Specifying interactions = list(c("x", "y"), c("x", "z"), c("y", "z"), c("x", "y", "z")) would lead to the interactions x*y + x*z + y*z + x*y*z.
-#' @param force.main.effects This is a logical value. When TRUE, the intent is that any term ed as an interaction (of multiple variables) must also be listed individually as a main effect.
+#' @param outcome.name A character value specifying the name of the formula's outcome variable. In this version, only a single outcome may be included. The first entry of outcome.name will be used to build the formula. When NULL, a one-sided formula is created (e.g., ~ x1 + x2), which is useful for functions like xtabs(), model.matrix(), matchit(), and others that accept one-sided formulas.
+#' @param input.names The names of the variables with the full names delineated. User can specify '.' or 'all' to include all the column variables.
+#' @param input.patterns Includes additional input variables. The user may enter patterns -- e.g. to include every variable with a name that matches the pattern. Multiple patterns may be included as a character vector. However, each pattern may not contain spaces and is otherwise subject to the same limits on patterns as used in the grep function.
+#' @param dat User can specify a data.frame object that will be used to remove any variables that are not listed in names(dat). As default it is set as NULL. In this case, the formula is created simply from the outcome.name and input.names.
+#' @param interactions A list of character vectors. Each character vector includes the names of the variables that form a single interaction. Specifying interactions = list(c("x", "y"), c("x", "z"), c("y", "z"), c("x", "y", "z")) would lead to the interactions x*y + x*z + y*z + x*y*z.
+#' @param force.main.effects This is a logical value. When TRUE, the intent is that any term included as an interaction (of multiple variables) must also be listed individually as a main effect.
 #' @param reduce A logical value. When dat is not NULL and reduce is TRUE, additional quality checks are performed to examine the input variables. Any input variables that exhibit a lack of contrast will be excluded from the model. This search is global by default but may be conducted separately in subsets of the outcome variables by specifying max.outcome.categories.to.search. Additionally, any input variables that exhibit too many contrasts, as defined by max.input.categories, will also be excluded.
 #' @param max.input.categories Limits the maximum number of variables that will be employed in the formula. As default it is set at 20, but users can still change at his/her convenience.
-#' @param max.outcome.categories.to.search A numeric value. The create.formula function es a feature that identifies input variables exhibiting a lack of contrast. When reduce = TRUE, these variables are automatically excluded from the resulting formula. This search may be expanded to subsets of the outcome when the number of unique measured values of the outcome is no greater than max.outcome.categories.to.search. In this case, each subset of the outcome will be separately examined, and any inputs that exhibit a lack of contrast within at least one subset will be excluded.
+#' @param max.outcome.categories.to.search A numeric value. The create.formula function includes a feature that identifies input variables exhibiting a lack of contrast. When reduce = TRUE, these variables are automatically excluded from the resulting formula. This search may be expanded to subsets of the outcome when the number of unique measured values of the outcome is no greater than max.outcome.categories.to.search. In this case, each subset of the outcome will be separately examined, and any inputs that exhibit a lack of contrast within at least one subset will be excluded.
 #' @param order.as User can specify the order the input variables in the formula in a variety of ways for patterns: increasing for increasing alphabet order, decreasing for decreasing alphabet order, column.order for as they appear in data, and as.specified for maintaining the user's specified order.
 #' @param include.backtick Add backticks if needed. As default it is set as 'as.needed', which add backticks when only it is needed. The other option is 'all'. The use of include.backtick = "all" is limited to cases in which the output is generated as a character variable. When the output is generated as a formula object, then R automatically removes all unnecessary backticks. That is, it is only compatible when format.as != formula.
 #' @param format.as The data type of the output. If not set as "formula", then a character vector will be returned.
@@ -32,9 +32,6 @@
 #'
 #'  # One-sided formula (useful for xtabs, model.matrix, matchit, etc.)
 #'  create.formula(outcome.name = NULL, input.names = c("x", "w"), dat = dd)
-#' @import stats
-#' @import data.table
-#' @export
 #'
 create.formula <-
   function(outcome.name = NULL,
@@ -65,8 +62,6 @@ create.formula <-
       include.variable <-
       variable <- . <- exclude.user.specified <-  NULL
 
-    original.format.dt <- FALSE
-
     input.names <- unique(input.names)
     interactions <- unique(interactions)
     input.patterns <- unique(input.patterns)
@@ -75,10 +70,19 @@ create.formula <-
       outcome.name <- outcome.name[1]
     }
 
+    if (!is.null(outcome.name) && !is.character(outcome.name)) {
+      stop("outcome.name must be a character value or NULL.")
+    }
+    if (!is.null(input.names) && !is.character(input.names)) {
+      stop("input.names must be a character vector or NULL.")
+    }
+    if (!is.null(input.patterns) && !is.character(input.patterns)) {
+      stop("input.patterns must be a character vector or NULL.")
+    }
+
     if (is.data.frame(dat)) {
 
-      original.format.dt <- is.data.table(x = dat)
-      data.table::setDT(dat)
+      dat <- data.table::copy(data.table::as.data.table(dat))
 
       unique.outcome.values <- NULL
       if (!is.null(outcome.name)) {
@@ -428,12 +432,6 @@ create.formula <-
         inclusion.table = inclusion.table,
         interactions.table = interactions.table
       )
-
-    if(is.data.frame(x = dat)){
-      if(!original.format.dt){
-        setDF(x = dat)
-      }
-    }
 
     return(res)
   }

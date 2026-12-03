@@ -27,7 +27,7 @@ jobs:
           - {os: ubuntu-latest,   r: 'oldrel-1'}
           - {os: ubuntu-latest,   r: 'oldrel-2'}
           - {os: ubuntu-latest,   r: 'oldrel-4'}
-          - {os: ubuntu-latest,   r: '4.0'}   # minimum R declared in DESCRIPTION
+          - {os: ubuntu-latest,   r: '4.1'}   # oldest R that current testthat/covr can be installed on
           - {os: windows-latest,  r: 'oldrel-1'}
           - {os: macOS-latest,    r: 'oldrel-1'}
 
@@ -71,7 +71,7 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {label: 'oldest (1.12.8)', r: '4.0',     dt: 'data.table@1.12.8',        experimental: false}
+          - {label: 'oldest (1.14.0)', r: '4.1',     dt: 'data.table@1.14.0',        experimental: false}
           - {label: 'release (CRAN)',  r: 'release', dt: 'data.table',               experimental: false}
           - {label: 'development',     r: 'release', dt: 'Rdatatable/data.table',    experimental: true}
 

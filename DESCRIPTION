@@ -17,7 +17,8 @@ LazyData: TRUE
 Imports: 
     data.table, 
     methods,
-    stats
+    stats,
+    utils
 Suggests: 
     knitr,
     rmarkdown,

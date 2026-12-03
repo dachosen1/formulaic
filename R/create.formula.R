@@ -16,6 +16,7 @@
 #' @param format.as The data type of the output: "formula" or "character". Any other value triggers a warning and returns a character vector.
 #' @param variables.to.exclude A character vector. Any variable specified in variables.to.exclude will be dropped from the formula, both in the individual inputs and in any associated interactions. This step supersedes the inclusion of any variables specified for inclusion in the other parameters.
 #' @param include.intercept A logical value. When FALSE, the intercept will be removed from the formula.
+#' @param colon.interactions A list of character vectors, like interactions, but each is written with the colon operator (x:z), i.e. only the interaction term without the implied main effects. The same quality checks apply. When force.main.effects is TRUE the individual variables are still added as main effects.
 #'
 #' @details  Return as the data type of the output.  If not set as "formula", then a character vector will be returned.
 #' The input.names and names of variables matching the input.patterns will be concatenated to form the full list of input variables.
@@ -47,7 +48,8 @@ create.formula <-
            include.backtick = "as.needed",
            format.as = "formula",
            variables.to.exclude = NULL,
-           include.intercept = TRUE) {
+           include.intercept = TRUE,
+           colon.interactions = NULL) {
 
     #require(data.table)
 
@@ -64,6 +66,14 @@ create.formula <-
 
     input.names <- unique(input.names)
     interactions <- unique(interactions)
+    colon.interactions <- unique(colon.interactions)
+    # Crossed interactions are written x * z (main effects and interaction);
+    # colon interactions are written x:z (the interaction term only).
+    interaction.ops <- c(rep.int(" * ", length(interactions)), rep.int(":", length(colon.interactions)))
+    interactions <- c(interactions, colon.interactions)
+    if (length(interactions) == 0L) {
+      interactions <- NULL
+    }
     input.patterns <- unique(input.patterns)
 
     if (length(outcome.name) > 1L) {
@@ -353,11 +363,11 @@ create.formula <-
                include.backtick = include.backtick, dat = dat)
 
       all.interaction.terms <-
-        as.character(lapply(
-          X = interactions.with.backtick,
-          FUN = "paste",
-          collapse = " * "
-        ))
+        vapply(
+          X = seq_along(interactions.with.backtick),
+          FUN = function(i) paste(interactions.with.backtick[[i]], collapse = interaction.ops[i]),
+          FUN.VALUE = character(1L)
+        )
 
       interaction.terms <-
         all.interaction.terms[include.interaction == TRUE]
@@ -374,11 +384,11 @@ create.formula <-
                  include.backtick = include.backtick)
 
         interaction.terms <-
-          as.character(lapply(
-            X = interactions.with.backtick,
-            FUN = "paste",
-            collapse = " * "
-          ))
+          vapply(
+            X = seq_along(interactions.with.backtick),
+            FUN = function(i) paste(interactions.with.backtick[[i]], collapse = interaction.ops[i]),
+            FUN.VALUE = character(1L)
+          )
       }
       if (is.null(interactions)) {
         interaction.terms <- NULL

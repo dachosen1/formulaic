@@ -18,7 +18,8 @@ create.formula(
   include.backtick = "as.needed",
   format.as = "formula",
   variables.to.exclude = NULL,
-  include.intercept = TRUE
+  include.intercept = TRUE,
+  colon.interactions = NULL
 )
 }
 \arguments{
@@ -49,6 +50,8 @@ create.formula(
 \item{variables.to.exclude}{A character vector. Any variable specified in variables.to.exclude will be dropped from the formula, both in the individual inputs and in any associated interactions. This step supersedes the inclusion of any variables specified for inclusion in the other parameters.}
 
 \item{include.intercept}{A logical value. When FALSE, the intercept will be removed from the formula.}
+
+\item{colon.interactions}{A list of character vectors, like interactions, but each is written with the colon operator (x:z), i.e. only the interaction term without the implied main effects. The same quality checks apply. When force.main.effects is TRUE the individual variables are still added as main effects.}
 }
 \description{
 Create formula is a tool to automatically create a formula object from a provided variable and output names. Reduces the time required to manually input variables for modeling. Output can be used in linear regression, random forest, neural network etc. Create formula becomes useful when modeling data with multiple features. Reduces the time required for modeling and implementation :

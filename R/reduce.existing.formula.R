@@ -80,7 +80,8 @@ reduce.existing.formula <-
       order.as = order.as,
       include.backtick = include.backtick,
       format.as = format.as,
-      include.intercept = parsed$include.intercept
+      include.intercept = parsed$include.intercept,
+      colon.interactions = parsed$colon.interactions
     )
 
     if (methods::is(object = res$formula, class2 = "formula")) {
@@ -101,16 +102,21 @@ term_label <- function(term) {
 # Split the right-hand side of a formula into main effects, interactions and
 # the intercept using R's own parser, so that terms such as I(a + b), log(x)
 # or sqrt(a * b) are kept intact.
+#
+# Supported: main effects, transformations, crossed interactions (a * b),
+# colon interactions (a:b, a %in% b), powers of a sum ((a + b + c)^2), and the
+# intercept (+ 0 / - 1).
 parse_formula_rhs <- function(rhs) {
   inputs <- list()
   interactions <- list()
+  colon.interactions <- list()
   include.intercept <- TRUE
 
   unsupported <- function(term) {
     stop(
       "Unsupported term in formula: ", term_label(term),
       ". reduce.existing.formula supports main effects, transformations such as log(x) or I(x^2), ",
-      "crossed interactions (x * z) and the intercept (+ 0 / - 1).",
+      "interactions (x * z, x:z, x %in% z), powers of a sum ((x + z)^2) and the intercept (+ 0 / - 1).",
       call. = FALSE
     )
   }
@@ -119,15 +125,54 @@ parse_formula_rhs <- function(rhs) {
     is.call(term) && identical(term[[1L]], as.name(op))
   }
 
-  flatten.cross <- function(term) {
-    if (is.op(term, "*") && length(term) == 3L) {
-      return(c(flatten.cross(term[[2L]]), flatten.cross(term[[3L]])))
+  is.structural <- function(term) {
+    any(vapply(c("*", ":", "(", "^", "+", "-", "%in%", "/"), function(op) is.op(term, op), logical(1L))) ||
+      is.numeric(term)
+  }
+
+  # Flatten a chain of a binary operator into its factors; factors may not
+  # themselves be structural operators.
+  flatten <- function(term, ops) {
+    if (any(vapply(ops, function(op) is.op(term, op), logical(1L))) && length(term) == 3L) {
+      return(c(flatten(term[[2L]], ops), flatten(term[[3L]], ops)))
     }
-    if (is.op(term, ":") || is.op(term, "(") || is.op(term, "^") ||
-        is.op(term, "+") || is.op(term, "-") || is.op(term, "%in%") || is.op(term, "/")) {
+    if (is.structural(term)) {
       unsupported(term)
     }
     list(term)
+  }
+
+  labels <- function(factors) vapply(factors, term_label, character(1L))
+
+  # (a + b + c)^n: every main effect plus all interactions up to order n.
+  expand.power <- function(term) {
+    base <- term[[2L]]
+    n <- term[[3L]]
+    if (!is.op(base, "(") || !is.numeric(n) || length(n) != 1L || n < 1 || n != round(n)) {
+      unsupported(term)
+    }
+    pieces <- local({
+      collect <- function(t) {
+        if (is.op(t, "+") && length(t) == 3L) {
+          c(collect(t[[2L]]), collect(t[[3L]]))
+        } else if (is.structural(t)) {
+          unsupported(term)
+        } else {
+          list(t)
+        }
+      }
+      collect(base[[2L]])
+    })
+    lab <- labels(pieces)
+    for (l in lab) {
+      inputs[[length(inputs) + 1L]] <<- l
+    }
+    if (n >= 2 && length(lab) >= 2L) {
+      for (k in 2:min(n, length(lab))) {
+        combos <- utils::combn(lab, k, simplify = FALSE)
+        colon.interactions <<- c(colon.interactions, combos)
+      }
+    }
   }
 
   walk <- function(term, sign = 1) {
@@ -149,11 +194,12 @@ parse_formula_rhs <- function(rhs) {
     } else if (sign < 0) {
       unsupported(term)
     } else if (is.op(term, "*")) {
-      factors <- flatten.cross(term)
-      interactions[[length(interactions) + 1L]] <<-
-        vapply(factors, term_label, character(1L))
-    } else if (is.op(term, ":") || is.op(term, "(") || is.op(term, "^") ||
-               is.op(term, "%in%") || is.op(term, "/") || is.numeric(term)) {
+      interactions[[length(interactions) + 1L]] <<- labels(flatten(term, "*"))
+    } else if (is.op(term, ":") || is.op(term, "%in%")) {
+      colon.interactions[[length(colon.interactions) + 1L]] <<- labels(flatten(term, c(":", "%in%")))
+    } else if (is.op(term, "^")) {
+      expand.power(term)
+    } else if (is.structural(term)) {
       unsupported(term)
     } else {
       inputs[[length(inputs) + 1L]] <<- term_label(term)
@@ -163,9 +209,11 @@ parse_formula_rhs <- function(rhs) {
 
   walk(rhs)
 
+  nul <- function(x) if (length(x) > 0L) x else NULL
   list(
-    input.names = if (length(inputs) > 0L) unlist(inputs) else NULL,
-    interactions = if (length(interactions) > 0L) interactions else NULL,
+    input.names = if (length(inputs) > 0L) unique(unlist(inputs)) else NULL,
+    interactions = nul(interactions),
+    colon.interactions = nul(colon.interactions),
     include.intercept = include.intercept
   )
 }

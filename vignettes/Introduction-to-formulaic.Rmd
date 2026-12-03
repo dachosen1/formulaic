@@ -231,6 +231,8 @@ The create.formula function is designed to automatically generate formulas from 
 
 - **interactions** A list of character vectors. Each character vector includes the names of the variables that form a single interaction.  Specifying interactions = list(c("x", "y"), c("x", "z"), c("y", "z"), c("x", "y", "z")) would lead to the interactions x*y + x*z + y*z + x*y*z.
 
+- **colon.interactions** A list of character vectors, like **interactions**, but written with the colon operator (x:z): only the interaction term, without the implied main effects.
+
 - **force.main.effects** A logical value.  When TRUE, any term included as an interaction (of multiple variables) must also be listed individually as a main effect.
 
 - **reduce**  A logical value.  When dat is not NULL and reduce is TRUE, additional quality checks are performed to examine the input variables.  Any input variables that exhibit a lack of contrast will be excluded from the model. This search is global by default but may be conducted separately in subsets of the outcome variables by specifying max.outcome.categories.to.search.  Additionally, any input variables that exhibit too many contrasts, as defined by max.input.categories, will also be excluded.

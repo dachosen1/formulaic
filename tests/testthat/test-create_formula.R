@@ -252,3 +252,15 @@ test_that('unknown format.as warns and returns character', {
   expect_type(res$formula, "character")
   expect_no_warning(formulaic::create.formula("y", "a", format.as = "character"))
 })
+
+test_that('colon.interactions are written with : and quality checked', {
+  d <- data.frame(y = 1:6, a = c(1, 2, 3, 4, 5, 7), b = 1, c = c(1, 3, 2, 5, 4, 9))
+  res <- formulaic::create.formula("y", "a", dat = d, force.main.effects = FALSE,
+                                   colon.interactions = list(c("a", "c")), format.as = "character")
+  expect_equal(res$formula, "y ~ a + a:c")
+  res2 <- formulaic::create.formula("y", "a", dat = d, reduce = TRUE, force.main.effects = FALSE,
+                                    colon.interactions = list(c("a", "b")), format.as = "character")
+  expect_equal(res2$formula, "y ~ a")
+  expect_equal(formulaic::create.formula("y", "a", colon.interactions = list(c("a", "c")),
+                                         format.as = "character")$formula, "y ~ a + a:c")
+})

@@ -79,8 +79,29 @@ test_that('crossed interactions and intercept removal are parsed', {
 
 test_that('unsupported or malformed formulas error clearly', {
   d <- data.frame(y = 1:6, a = c(1, 2, 3, 4, 5, 7))
-  expect_error(formulaic::reduce.existing.formula(y ~ a:y, dat = d), "Unsupported term")
-  expect_error(formulaic::reduce.existing.formula(y ~ (a + y)^2, dat = d), "Unsupported term")
+  expect_error(formulaic::reduce.existing.formula(y ~ a / y, dat = d), "Unsupported term")
+  expect_error(formulaic::reduce.existing.formula(y ~ a^2, dat = d), "Unsupported term")
+  expect_error(formulaic::reduce.existing.formula(y ~ (a + y)^1.5, dat = d), "Unsupported term")
+  expect_error(formulaic::reduce.existing.formula(y ~ a - y, dat = d), "Unsupported term")
   expect_error(formulaic::reduce.existing.formula("y a", dat = d), "could not be parsed")
   expect_error(formulaic::reduce.existing.formula("y + a", dat = d), "must contain a '~'")
+})
+
+test_that('colon, %in% and power terms are supported', {
+  d <- data.frame(y = c(1, 2, 3, 4, 5, 6), a = c(1, 2, 3, 4, 5, 7), b = 1,
+                  c = c(1, 3, 2, 5, 4, 9), e = c(2, 1, 4, 3, 6, 5))
+  labs <- function(f) attr(terms(f), "term.labels")
+  colon <- formulaic::reduce.existing.formula(y ~ a:c, dat = d, force.main.effects = FALSE)
+  expect_equal(labs(colon$formula), "a:c")
+  forced <- formulaic::reduce.existing.formula(y ~ a:c, dat = d)
+  expect_equal(labs(forced$formula), c("a", "c", "a:c"))
+  nested <- formulaic::reduce.existing.formula(y ~ a %in% c, dat = d, force.main.effects = FALSE)
+  expect_equal(length(labs(nested$formula)), 1L)
+  pow <- formulaic::reduce.existing.formula(y ~ (a + c + e)^2, dat = d)
+  expect_equal(labs(pow$formula), c("a", "c", "e", "a:c", "a:e", "c:e"))
+  pow3 <- formulaic::reduce.existing.formula(y ~ (a + c + e)^3, dat = d)
+  expect_true("a:c:e" %in% labs(pow3$formula))
+  # quality checks drop terms involving a constant variable
+  const <- formulaic::reduce.existing.formula(y ~ (a + b + c)^2, dat = d)
+  expect_equal(labs(const$formula), c("a", "c", "a:c"))
 })

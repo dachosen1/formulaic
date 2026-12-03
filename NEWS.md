@@ -4,6 +4,9 @@
 * create.formula: Added support for one-sided formulas by setting `outcome.name = NULL`. One-sided formulas (e.g., `~ x1 + x2`) are used by many R functions including `xtabs()`, `model.matrix()`, `matchit()`, `weightit()`, `cor.test()`, and others.
 * reduce.existing.formula: Added support for one-sided formulas (e.g., `~ x1 + x2`).
 
+* reduce.existing.formula: Added support for colon interactions (`x:z`), nested terms (`x %in% z`) and powers of a sum (`(x + z + w)^2`). The same quality checks are applied to each term.
+* create.formula: New `colon.interactions` argument for interactions written as `x:z` (the interaction term only, without implied main effects).
+
 ### Bug fixes:
 * `reduce.existing.formula()` now parses the formula with R's parser instead of splitting text on `+` and `*`. Terms such as `I(a + b)`, `log(x)` and `sqrt(a * b)` are kept intact (previously they were split apart or dropped), and `- 1` / `+ 0` now correctly remove the intercept. Unsupported terms (`:`, `^`, `/`, `%in%`, parenthesised groups, term removal) now raise an informative error instead of producing a wrong formula.
 * `reduce.existing.formula()` now applies `envir` to the returned formula.

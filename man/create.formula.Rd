@@ -22,7 +22,7 @@ create.formula(
 )
 }
 \arguments{
-\item{outcome.name}{A character value specifying the name of the formula's outcome variable. In this version, only a single outcome may be included. The first entry of outcome.name will be used to build the formula. When NULL, a one-sided formula is created (e.g., ~ x1 + x2), which is useful for functions like xtabs(), model.matrix(), matchit(), and others that accept one-sided formulas.}
+\item{outcome.name}{A character value specifying the name of the formula's outcome variable. In this version, only a single outcome may be included. If more than one is supplied, a warning is issued and only the first entry is used. When NULL, a one-sided formula is created (e.g., ~ x1 + x2), which is useful for functions like xtabs(), model.matrix(), matchit(), and others that accept one-sided formulas.}
 
 \item{input.names}{The names of the variables with the full names delineated. User can specify '.' or 'all' to include all the column variables.}
 
@@ -44,7 +44,7 @@ create.formula(
 
 \item{include.backtick}{Add backticks if needed. As default it is set as 'as.needed', which add backticks when only it is needed. The other option is 'all'. The use of include.backtick = "all" is limited to cases in which the output is generated as a character variable. When the output is generated as a formula object, then R automatically removes all unnecessary backticks. That is, it is only compatible when format.as != formula.}
 
-\item{format.as}{The data type of the output. If not set as "formula", then a character vector will be returned.}
+\item{format.as}{The data type of the output: "formula" or "character". Any other value triggers a warning and returns a character vector.}
 
 \item{variables.to.exclude}{A character vector. Any variable specified in variables.to.exclude will be dropped from the formula, both in the individual inputs and in any associated interactions. This step supersedes the inclusion of any variables specified for inclusion in the other parameters.}
 

@@ -9,6 +9,7 @@
 * `reduce.existing.formula()` now applies `envir` to the returned formula.
 * `create.formula()` no longer errors when no inputs are supplied together with `dat` (or when `reduce = TRUE` removes every input); it returns an intercept-only formula.
 * Formulas returned by `create.formula()` now carry the caller's environment rather than the function's internal frame.
+* `create.formula()` now warns when more than one `outcome.name` is supplied (only the first is used) and when `format.as` is not `"formula"` or `"character"`.
 * Invalid `include.backtick` and `order.as` values now give clear errors; `add.backtick(NULL)` returns `NULL`.
 * Fixed `create.formula()` crash when `outcome.name = NULL` is combined with `reduce = TRUE`.
 * `create.formula()` no longer modifies the caller's data.frame in place.

@@ -241,3 +241,14 @@ test_that('formula environment is the caller, not create.formula internals', {
   here <- environment()
   expect_identical(environment(formulaic::create.formula("y", "a")$formula), here)
 })
+
+test_that('multiple outcomes warn and use the first', {
+  expect_warning(res <- formulaic::create.formula(c("y", "a"), "b"), "single outcome")
+  expect_equal(format(res$formula), "y ~ b")
+})
+
+test_that('unknown format.as warns and returns character', {
+  expect_warning(res <- formulaic::create.formula("y", "a", format.as = "fromula"), "format.as")
+  expect_type(res$formula, "character")
+  expect_no_warning(formulaic::create.formula("y", "a", format.as = "character"))
+})

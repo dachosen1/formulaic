@@ -5,12 +5,18 @@
 * reduce.existing.formula: Added support for one-sided formulas (e.g., `~ x1 + x2`).
 
 ### Bug fixes:
+* `reduce.existing.formula()` now parses the formula with R's parser instead of splitting text on `+` and `*`. Terms such as `I(a + b)`, `log(x)` and `sqrt(a * b)` are kept intact (previously they were split apart or dropped), and `- 1` / `+ 0` now correctly remove the intercept. Unsupported terms (`:`, `^`, `/`, `%in%`, parenthesised groups, term removal) now raise an informative error instead of producing a wrong formula.
+* `reduce.existing.formula()` now applies `envir` to the returned formula.
+* `create.formula()` no longer errors when no inputs are supplied together with `dat` (or when `reduce = TRUE` removes every input); it returns an intercept-only formula.
+* Formulas returned by `create.formula()` now carry the caller's environment rather than the function's internal frame.
+* Invalid `include.backtick` and `order.as` values now give clear errors; `add.backtick(NULL)` returns `NULL`.
 * Fixed `create.formula()` crash when `outcome.name = NULL` is combined with `reduce = TRUE`.
 * `create.formula()` no longer modifies the caller's data.frame in place.
 * Non-character `outcome.name`, `input.names`, or `input.patterns` now error clearly instead of failing downstream.
 
 ### R compatibility:
 * Minimum R version is now 4.0.0.
+* `stats` is now declared in `Imports`.
 
 ### Documentation:
 * Added one-sided formula examples to README

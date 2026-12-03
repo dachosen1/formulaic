@@ -79,6 +79,14 @@ create.formula <-
     if (!is.null(input.patterns) && !is.character(input.patterns)) {
       stop("input.patterns must be a character vector or NULL.")
     }
+    if (!is.character(include.backtick) || length(include.backtick) != 1L ||
+        !include.backtick %in% c("as.needed", "all")) {
+      stop("include.backtick must be either 'as.needed' or 'all'.")
+    }
+    if (!is.character(order.as) || length(order.as) != 1L ||
+        !order.as %in% c("as.specified", "increasing", "decreasing", "column.order")) {
+      stop("order.as must be one of 'as.specified', 'increasing', 'decreasing', or 'column.order'.")
+    }
 
     if (is.data.frame(dat)) {
 
@@ -199,7 +207,7 @@ create.formula <-
 
       set(inclusion.table, NULL, "exclude.null.quantity", FALSE)
       classes <- character(nrow(inclusion.table))
-      for(i in 1:nrow(inclusion.table)){
+      for(i in seq_len(nrow(inclusion.table))){
 
         the.variable <- inclusion.table[i, variable]
 
@@ -244,52 +252,56 @@ create.formula <-
           the.inputs <- inclusion.table[exclude.null.quantity == FALSE, variable]
         }
 
-        if (!is.null(outcome.name) && num.outcome.categories <= max.outcome.categories.to.search) {
-
-          by.step.num.unique <- sprintf("%s", add.backtick(x = outcome.name, dat = dat))
+        if (length(the.inputs) == 0L) {
+          inclusion.table[, `:=`(min.categories = NA_real_, exclude.lack.contrast = NA, exclude.numerous.categories = NA)]
         } else {
-          by.step.num.unique <- "NULL"
+          if (!is.null(outcome.name) && num.outcome.categories <= max.outcome.categories.to.search) {
+
+            by.step.num.unique <- sprintf("%s", add.backtick(x = outcome.name, dat = dat))
+          } else {
+            by.step.num.unique <- "NULL"
+          }
+
+          list.num.unique <- list()
+
+          for(i in seq_along(the.inputs)){
+
+            statement.num.unique <- sprintf("dat[, .(input = '%s', num.unique = length(unique(%s))), by = %s]", the.inputs[i], add.backtick(x = the.inputs[i], dat = dat), by.step.num.unique)
+
+            list.num.unique[[i]] <- eval(expr = parse(text = statement.num.unique))
+          }
+
+          melted.num.unique.tab <- rbindlist(l = list.num.unique)
+
+          # Use a placeholder column name for one-sided formulas (outcome.name = NULL)
+          outcome.col.name <- if (!is.null(outcome.name)) outcome.name else ".outcome.placeholder"
+
+          if(outcome.col.name %in% names(melted.num.unique.tab) == FALSE){
+            melted.num.unique.tab[, eval(outcome.col.name) := "All"]
+          }
+
+          setnames(x = melted.num.unique.tab, old = outcome.col.name, new = "V1")
+          num.unique.tab <- dcast.data.table(data = melted.num.unique.tab, formula = V1 ~ input, value.var = "num.unique")
+
+          setnames(x = num.unique.tab, old = "V1", new = outcome.col.name)
+
+          min.categories.tab <-
+            data.table(variable = the.inputs,
+                       min.categories = as.numeric(sapply(the.inputs, function(col) min(num.unique.tab[[col]], na.rm = TRUE))))
+
+          min.categories.tab[, exclude.lack.contrast := min.categories < 2]
+
+          inclusion.table <-
+            merge(
+              x = inclusion.table,
+              y = min.categories.tab,
+              by = "variable",
+              all.x = TRUE,
+              all.y = TRUE
+            )
+
+          inclusion.table[exclude.null.quantity == FALSE, exclude.numerous.categories := min.categories > max.input.categories & class %in% c("character", "factor")]
         }
-
-        list.num.unique <- list()
-
-        for(i in seq_along(the.inputs)){
-
-          statement.num.unique <- sprintf("dat[, .(input = '%s', num.unique = length(unique(%s))), by = %s]", the.inputs[i], add.backtick(x = the.inputs[i], dat = dat), by.step.num.unique)
-
-          list.num.unique[[i]] <- eval(expr = parse(text = statement.num.unique))
-        }
-
-        melted.num.unique.tab <- rbindlist(l = list.num.unique)
-
-        # Use a placeholder column name for one-sided formulas (outcome.name = NULL)
-        outcome.col.name <- if (!is.null(outcome.name)) outcome.name else ".outcome.placeholder"
-
-        if(outcome.col.name %in% names(melted.num.unique.tab) == FALSE){
-          melted.num.unique.tab[, eval(outcome.col.name) := "All"]
-        }
-
-        setnames(x = melted.num.unique.tab, old = outcome.col.name, new = "V1")
-        num.unique.tab <- dcast.data.table(data = melted.num.unique.tab, formula = V1 ~ input, value.var = "num.unique")
-
-        setnames(x = num.unique.tab, old = "V1", new = outcome.col.name)
-
-        min.categories.tab <-
-          data.table(variable = the.inputs,
-                     min.categories = as.numeric(sapply(the.inputs, function(col) min(num.unique.tab[[col]], na.rm = TRUE))))
-
-        min.categories.tab[, exclude.lack.contrast := min.categories < 2]
-
-        inclusion.table <-
-          merge(
-            x = inclusion.table,
-            y = min.categories.tab,
-            by = "variable",
-            all.x = TRUE,
-            all.y = TRUE
-          )
-
-        inclusion.table[exclude.null.quantity == FALSE, exclude.numerous.categories := min.categories > max.input.categories & class %in% c("character", "factor")]
       }
 
       setorderv(x = inclusion.table,
@@ -422,7 +434,7 @@ create.formula <-
     }
 
     if (format.as == "formula") {
-      the.formula <- stats::as.formula(the.formula) #
+      the.formula <- stats::as.formula(the.formula, env = parent.frame())
 
     }
 

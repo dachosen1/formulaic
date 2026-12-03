@@ -216,3 +216,28 @@ test_that('caller data.frame is not modified', {
 test_that('add.backtick handles empty input', {
   expect_equal(length(formulaic::add.backtick(character(0))), 0L)
 })
+
+test_that('empty inputs with dat return an intercept-only formula', {
+  d <- data.frame(y = 1:6, a = c(1, 2, 3, 4, 5, 7))
+  expect_equal(format(formulaic::create.formula("y", character(0), dat = d)$formula), "y ~ 1")
+  expect_equal(format(formulaic::create.formula("y", NULL, dat = d, reduce = TRUE)$formula), "y ~ 1")
+  expect_equal(format(formulaic::create.formula("y", "not.a.column", dat = d, reduce = TRUE)$formula), "y ~ 1")
+})
+
+test_that('invalid include.backtick and order.as error clearly', {
+  expect_error(formulaic::create.formula("y", "a", include.backtick = "foo"), "include.backtick")
+  expect_error(formulaic::create.formula("y", "a", order.as = "foo"), "order.as")
+  expect_error(formulaic::add.backtick("a", include.backtick = "foo"), "include.backtick")
+  expect_null(formulaic::add.backtick(NULL))
+})
+
+test_that('formula environment is the caller, not create.formula internals', {
+  f <- function() {
+    local.var <- 1
+    list(env = environment(), res = formulaic::create.formula("y", "a")$formula)
+  }
+  o <- f()
+  expect_identical(environment(o$res), o$env)
+  here <- environment()
+  expect_identical(environment(formulaic::create.formula("y", "a")$formula), here)
+})

@@ -5,7 +5,7 @@
 \alias{snack.dat}
 \title{Simulated Marketing Data}
 \format{
-A data frame of 23000 rows and 23 columns
+A data frame of 23000 rows and 25 columns
 \describe{
  \item{User ID}{Character values assigning a unique customer value}
  \item{Age}{Numeric values displaying the age of customer in years}

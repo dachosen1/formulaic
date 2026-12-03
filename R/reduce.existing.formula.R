@@ -37,85 +37,135 @@ reduce.existing.formula <-
     status.character.object <- base::is.character(the.initial.formula)
     if(!status.formula.object & !status.character.object){
       stop("the.initial.formula must be a formula or character object.")
-
     }
 
-    if (status.formula.object == TRUE) {
-      formula.parts <- as.character(the.initial.formula)
-      if (length(formula.parts) == 2L) {
-        outcome.name <- NULL
-        rhs.text <- formula.parts[2L]
-      } else {
-        outcome.name <- trimws(x = formula.parts[2L], which = "both")
-        rhs.text <- formula.parts[3L]
+    if (status.character.object) {
+      if (length(the.initial.formula) != 1L || is.na(the.initial.formula)) {
+        stop("the.initial.formula must be a single formula or character string.")
       }
-    }
-
-    if (status.character.object == TRUE) {
-      the.sides <- strsplit(x = the.initial.formula, split = "~")[[1]]
-      if (length(the.sides) >= 2L && trimws(x = the.sides[1L], which = "both") == "") {
-        outcome.name <- NULL
-        rhs.text <- the.sides[2L]
-      } else {
-        outcome.name <- trimws(x = the.sides[1L], which = "both")
-        rhs.text <- the.sides[2L]
-      }
-    }
-
-    the.pieces.untrimmed <-
-      strsplit(x = rhs.text,
-               split = "+",
-               fixed = TRUE)[[1]]
-
-    the.pieces.untrimmed.2 <-
-      gsub(
-        pattern = "`",
-        replacement = "",
-        x = the.pieces.untrimmed,
-        fixed = TRUE
+      the.call <- tryCatch(
+        expr = str2lang(the.initial.formula),
+        error = function(e) stop("the.initial.formula could not be parsed: ", conditionMessage(e), call. = FALSE)
       )
-
-    the.pieces.trimmed <-
-      trimws(x = the.pieces.untrimmed.2, which = "both")
-
-    w.int <- grep(pattern = "\\*", x = the.pieces.trimmed)
-    w.input <-
-      (seq_along(the.pieces.trimmed))[!((seq_along(the.pieces.trimmed)) %in% w.int)]
-
-    if (length(w.input) == 0) {
-      input.names <- NULL
-    }
-    if (length(w.input) > 0) {
-      input.names <- the.pieces.trimmed[w.input]
+    } else {
+      the.call <- the.initial.formula
     }
 
-    if (length(w.int) == 0) {
-      interactions <- NULL
+    if (!is.call(the.call) || !identical(the.call[[1L]], as.name("~"))) {
+      stop("the.initial.formula must contain a '~'.")
     }
 
-    if (length(w.int) > 0) {
-      untrimmed.interactions <-
-        strsplit(x = the.pieces.trimmed[w.int],
-                 split = "*",
-                 fixed = TRUE)
-      interactions <-
-        lapply(X = untrimmed.interactions, FUN = "trimws", which = "both")
+    if (length(the.call) == 2L) {
+      outcome.name <- NULL
+      rhs <- the.call[[2L]]
+    } else {
+      outcome.name <- term_label(the.call[[2L]])
+      rhs <- the.call[[3L]]
     }
 
-    return(
-      create.formula(
-        outcome.name = outcome.name,
-        input.names = input.names,
-        input.patterns = NULL,
-        dat = dat,
-        interactions = interactions,
-        force.main.effects = force.main.effects,
-        reduce = TRUE,
-        max.input.categories = max.input.categories,
-        max.outcome.categories.to.search = max.outcome.categories.to.search,
-        order.as = order.as,
-        include.backtick = include.backtick,
-        format.as = format.as
-      )
+    parsed <- parse_formula_rhs(rhs)
+    input.names <- parsed$input.names
+    interactions <- parsed$interactions
+
+    res <- create.formula(
+      outcome.name = outcome.name,
+      input.names = input.names,
+      input.patterns = NULL,
+      dat = dat,
+      interactions = interactions,
+      force.main.effects = force.main.effects,
+      reduce = TRUE,
+      max.input.categories = max.input.categories,
+      max.outcome.categories.to.search = max.outcome.categories.to.search,
+      order.as = order.as,
+      include.backtick = include.backtick,
+      format.as = format.as,
+      include.intercept = parsed$include.intercept
+    )
+
+    if (methods::is(object = res$formula, class2 = "formula")) {
+      environment(res$formula) <- envir
+    }
+
+    return(res)
+  }
+
+# Deparse a single term of a formula to the text used by create.formula().
+term_label <- function(term) {
+  if (is.name(term)) {
+    return(as.character(term))
+  }
+  paste(deparse(term, width.cutoff = 500L), collapse = " ")
+}
+
+# Split the right-hand side of a formula into main effects, interactions and
+# the intercept using R's own parser, so that terms such as I(a + b), log(x)
+# or sqrt(a * b) are kept intact.
+parse_formula_rhs <- function(rhs) {
+  inputs <- list()
+  interactions <- list()
+  include.intercept <- TRUE
+
+  unsupported <- function(term) {
+    stop(
+      "Unsupported term in formula: ", term_label(term),
+      ". reduce.existing.formula supports main effects, transformations such as log(x) or I(x^2), ",
+      "crossed interactions (x * z) and the intercept (+ 0 / - 1).",
+      call. = FALSE
     )
   }
+
+  is.op <- function(term, op) {
+    is.call(term) && identical(term[[1L]], as.name(op))
+  }
+
+  flatten.cross <- function(term) {
+    if (is.op(term, "*") && length(term) == 3L) {
+      return(c(flatten.cross(term[[2L]]), flatten.cross(term[[3L]])))
+    }
+    if (is.op(term, ":") || is.op(term, "(") || is.op(term, "^") ||
+        is.op(term, "+") || is.op(term, "-") || is.op(term, "%in%") || is.op(term, "/")) {
+      unsupported(term)
+    }
+    list(term)
+  }
+
+  walk <- function(term, sign = 1) {
+    if (is.op(term, "+") && length(term) == 3L) {
+      walk(term[[2L]], sign)
+      walk(term[[3L]], sign)
+    } else if (is.op(term, "+") && length(term) == 2L) {
+      walk(term[[2L]], sign)
+    } else if (is.op(term, "-") && length(term) == 3L) {
+      walk(term[[2L]], sign)
+      walk(term[[3L]], -sign)
+    } else if (is.op(term, "-") && length(term) == 2L) {
+      walk(term[[2L]], -sign)
+    } else if (is.numeric(term) && length(term) == 1L && term %in% c(0, 1)) {
+      # + 0 or - 1 removes the intercept; + 1 or - 0 keeps it.
+      if ((term == 0 && sign > 0) || (term == 1 && sign < 0)) {
+        include.intercept <<- FALSE
+      }
+    } else if (sign < 0) {
+      unsupported(term)
+    } else if (is.op(term, "*")) {
+      factors <- flatten.cross(term)
+      interactions[[length(interactions) + 1L]] <<-
+        vapply(factors, term_label, character(1L))
+    } else if (is.op(term, ":") || is.op(term, "(") || is.op(term, "^") ||
+               is.op(term, "%in%") || is.op(term, "/") || is.numeric(term)) {
+      unsupported(term)
+    } else {
+      inputs[[length(inputs) + 1L]] <<- term_label(term)
+    }
+    invisible(NULL)
+  }
+
+  walk(rhs)
+
+  list(
+    input.names = if (length(inputs) > 0L) unlist(inputs) else NULL,
+    interactions = if (length(interactions) > 0L) interactions else NULL,
+    include.intercept = include.intercept
+  )
+}

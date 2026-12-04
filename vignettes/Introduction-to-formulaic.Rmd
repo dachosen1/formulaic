@@ -231,6 +231,8 @@ The create.formula function is designed to automatically generate formulas from 
 
 - **interactions** A list of character vectors. Each character vector includes the names of the variables that form a single interaction.  Specifying interactions = list(c("x", "y"), c("x", "z"), c("y", "z"), c("x", "y", "z")) would lead to the interactions x*y + x*z + y*z + x*y*z.
 
+- **colon.interactions** A list of character vectors, like **interactions**, but written with the colon operator (x:z): only the interaction term, without the implied main effects.
+
 - **force.main.effects** A logical value.  When TRUE, any term included as an interaction (of multiple variables) must also be listed individually as a main effect.
 
 - **reduce**  A logical value.  When dat is not NULL and reduce is TRUE, additional quality checks are performed to examine the input variables.  Any input variables that exhibit a lack of contrast will be excluded from the model. This search is global by default but may be conducted separately in subsets of the outcome variables by specifying max.outcome.categories.to.search.  Additionally, any input variables that exhibit too many contrasts, as defined by max.input.categories, will also be excluded.
@@ -284,6 +286,22 @@ interaction.form <-
   )
 
 print(interaction.form)
+```
+
+
+An interaction can also be written with the colon operator by using **colon.interactions**. The result contains only the interaction term (`x:z`), without the implied main effects that `x * z` adds. The same quality checks apply to these interactions. With the default `force.main.effects = TRUE`, the individual variables are still added as main effects, so set it to `FALSE` to keep only the interaction:
+
+```{r create.formula example colon.interactions}
+colon.form <-
+  create.formula(
+    outcome.name = awareness.name,
+    input.names = c(age.name, gender.name),
+    dat = snack.dat,
+    colon.interactions = list(c(age.name, gender.name)),
+    force.main.effects = FALSE
+  )
+
+print(colon.form$formula)
 ```
 
 
@@ -641,7 +659,7 @@ res
 
 ## Reducing an Existing Formula (reduce.existing.formula):
 
-The **reduce.existing.formula** function was designed to perform quality checks and automatic removal of impractical variables can also be accessed when an **existing formula** has been previously constructed. This method uses natural language processing techniques to deconstruct the components of a formula. Each variable and interaction is separately identified and aggregated. These variables are then supplied to create.formula as the input.names and interactions parameters. Otherwise, the parameters of reduce.existing.formula are designed to match those of create.formula. As a result, an initial formula can be evaluated in terms of the same set of quality checks, and the formula can be reduced based on the same set of exclusions.
+The **reduce.existing.formula** function was designed to perform quality checks and automatic removal of impractical variables can also be accessed when an **existing formula** has been previously constructed. The formula is deconstructed with R's own parser, so transformations such as `log(x)` or `I(x + z)` are kept intact. Each variable and interaction is separately identified and aggregated. These variables are then supplied to create.formula as the input.names, interactions and colon.interactions parameters. Otherwise, the parameters of reduce.existing.formula are designed to match those of create.formula. As a result, an initial formula can be evaluated in terms of the same set of quality checks, and the formula can be reduced based on the same set of exclusions.
 
 ### Parameter description:
 *  the.initial.formula  An object of class `"formula"` or a character string in the form `"y ~ x1 + x2"`.
@@ -664,4 +682,51 @@ reduce.existing.formula(
 )$formula
 ```
 
+### Supported formula terms
 
+Besides main effects and transformations, **reduce.existing.formula** understands the interaction operators of R's formula language and the intercept:
+
+| Term | Meaning |
+|---|---|
+| `x * z` | crossed interaction: `x`, `z` and `x:z` |
+| `x:z` | the interaction term only |
+| `x %in% z` | nested term, treated as `x:z` |
+| `(x + z + w)^2` | all main effects and every interaction up to order 2 |
+| `- 1` or `+ 0` | removes the intercept |
+
+A colon interaction is reduced like any other term. With the default `force.main.effects = TRUE`, its individual variables are also added as main effects:
+
+```{r reduce.existing.formula colon}
+reduce.existing.formula(
+  the.initial.formula = Awareness ~ Age + Gender + Age:Gender,
+  dat = snack.dat
+)$formula
+
+# Keep only the interaction term
+reduce.existing.formula(
+  the.initial.formula = Awareness ~ Age:Gender,
+  dat = snack.dat,
+  force.main.effects = FALSE
+)$formula
+```
+
+A power of a sum expands to the main effects plus all interactions up to that order, and each resulting term goes through the quality checks. The intercept can be removed in the same formula:
+
+```{r reduce.existing.formula power}
+reduce.existing.formula(
+  the.initial.formula = Awareness ~ (Age + Gender + Region)^2 - 1,
+  dat = snack.dat
+)$formula
+```
+
+Nested terms are treated as colon interactions:
+
+```{r reduce.existing.formula nested}
+reduce.existing.formula(
+  the.initial.formula = "Awareness ~ Age + Gender %in% Region",
+  dat = snack.dat,
+  force.main.effects = FALSE
+)$formula
+```
+
+Terms that cannot be represented, such as `x / z`, a bare `x^2` (use `I(x^2)` instead) or term removal such as `x - z`, stop with an informative error.

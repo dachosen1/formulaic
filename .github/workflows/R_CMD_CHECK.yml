@@ -25,6 +25,11 @@ jobs:
           - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest,   r: 'release'}
           - {os: ubuntu-latest,   r: 'oldrel-1'}
+          - {os: ubuntu-latest,   r: 'oldrel-2'}
+          - {os: ubuntu-latest,   r: 'oldrel-4'}
+          - {os: ubuntu-latest,   r: '4.1'}   # oldest R that current testthat/covr can be installed on
+          - {os: windows-latest,  r: 'oldrel-1'}
+          - {os: macOS-latest,    r: 'oldrel-1'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -55,3 +60,41 @@ jobs:
         with:
           name: ${{ runner.os }}-r${{ matrix.config.r }}-results
           path: check
+
+  # Exercise different versions of the data.table dependency.
+  dependency-versions:
+    runs-on: ubuntu-latest
+    name: data.table ${{ matrix.config.label }} (R ${{ matrix.config.r }})
+    continue-on-error: ${{ matrix.config.experimental }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {label: 'oldest (1.14.0)', r: '4.1',     dt: 'data.table@1.14.0',        experimental: false}
+          - {label: 'release (CRAN)',  r: 'release', dt: 'data.table',               experimental: false}
+          - {label: 'development',     r: 'release', dt: 'Rdatatable/data.table',    experimental: true}
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::rcmdcheck
+            ${{ matrix.config.dt }}
+      - uses: r-lib/actions/check-r-package@v2
+
+      - name: Show testthat output
+        if: always()
+        run: find check -name 'testthat.Rout*' -exec cat '{}' \; || true
+        shell: bash

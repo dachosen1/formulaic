@@ -10,6 +10,13 @@
 
 add.backtick <- function(x, include.backtick = "as.needed", dat = NULL){
 
+  if (!is.character(include.backtick) || length(include.backtick) != 1L ||
+      !include.backtick %in% c("as.needed", "all")) {
+    stop("include.backtick must be either 'as.needed' or 'all'.")
+  }
+  if (is.null(x)) {
+    return(x)
+  }
   len.x <- length(x)
   if(include.backtick == "all"){
     w <- seq_len(len.x)

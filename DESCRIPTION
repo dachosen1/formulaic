@@ -16,7 +16,9 @@ Encoding: UTF-8
 LazyData: TRUE
 Imports: 
     data.table, 
-    methods
+    methods,
+    stats,
+    utils
 Suggests: 
     knitr,
     rmarkdown,

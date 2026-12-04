@@ -216,3 +216,51 @@ test_that('caller data.frame is not modified', {
 test_that('add.backtick handles empty input', {
   expect_equal(length(formulaic::add.backtick(character(0))), 0L)
 })
+
+test_that('empty inputs with dat return an intercept-only formula', {
+  d <- data.frame(y = 1:6, a = c(1, 2, 3, 4, 5, 7))
+  expect_equal(format(formulaic::create.formula("y", character(0), dat = d)$formula), "y ~ 1")
+  expect_equal(format(formulaic::create.formula("y", NULL, dat = d, reduce = TRUE)$formula), "y ~ 1")
+  expect_equal(format(formulaic::create.formula("y", "not.a.column", dat = d, reduce = TRUE)$formula), "y ~ 1")
+})
+
+test_that('invalid include.backtick and order.as error clearly', {
+  expect_error(formulaic::create.formula("y", "a", include.backtick = "foo"), "include.backtick")
+  expect_error(formulaic::create.formula("y", "a", order.as = "foo"), "order.as")
+  expect_error(formulaic::add.backtick("a", include.backtick = "foo"), "include.backtick")
+  expect_null(formulaic::add.backtick(NULL))
+})
+
+test_that('formula environment is the caller, not create.formula internals', {
+  f <- function() {
+    local.var <- 1
+    list(env = environment(), res = formulaic::create.formula("y", "a")$formula)
+  }
+  o <- f()
+  expect_identical(environment(o$res), o$env)
+  here <- environment()
+  expect_identical(environment(formulaic::create.formula("y", "a")$formula), here)
+})
+
+test_that('multiple outcomes warn and use the first', {
+  expect_warning(res <- formulaic::create.formula(c("y", "a"), "b"), "single outcome")
+  expect_equal(format(res$formula), "y ~ b")
+})
+
+test_that('unknown format.as warns and returns character', {
+  expect_warning(res <- formulaic::create.formula("y", "a", format.as = "fromula"), "format.as")
+  expect_type(res$formula, "character")
+  expect_no_warning(formulaic::create.formula("y", "a", format.as = "character"))
+})
+
+test_that('colon.interactions are written with : and quality checked', {
+  d <- data.frame(y = 1:6, a = c(1, 2, 3, 4, 5, 7), b = 1, c = c(1, 3, 2, 5, 4, 9))
+  res <- formulaic::create.formula("y", "a", dat = d, force.main.effects = FALSE,
+                                   colon.interactions = list(c("a", "c")), format.as = "character")
+  expect_equal(res$formula, "y ~ a + a:c")
+  res2 <- formulaic::create.formula("y", "a", dat = d, reduce = TRUE, force.main.effects = FALSE,
+                                    colon.interactions = list(c("a", "b")), format.as = "character")
+  expect_equal(res2$formula, "y ~ a")
+  expect_equal(formulaic::create.formula("y", "a", colon.interactions = list(c("a", "c")),
+                                         format.as = "character")$formula, "y ~ a + a:c")
+})

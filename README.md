@@ -26,7 +26,7 @@ devtools::install_github('dachosen1/formulaic')
 
 ## Usage 
 
-Formulaic package has two main functions – **create.formula** and **reduce.existing.formula** – and one subsidiary function, **add.backticks**. The main purpose of developing the package is to help users to build a robust model faster and more convenient.
+Formulaic package has two main functions – **create.formula** and **reduce.existing.formula** – and one subsidiary function, **add.backtick**. The main purpose of developing the package is to help users to build a robust model faster and more convenient.
  
 **create.formula** automatically creates a formula from a provided list of input variables and the output variable. The variables will undergo a series of qualification tests such as automatic variable/categories reduction, typo, duplication, and lack of contrasted features elimination, etc. to make sure that a given feature is used for modeling. This will reduce the time to build a model and set the users free from the trivial maneuver: manually inputting variables for modeling. The outcome of this formula can be used in a wide range from simple linear regression to any machine learning techniques such as random forest, neural network, etc. 
 
@@ -44,7 +44,7 @@ The principal advantages of using create.formula are as followed:
  
 **reduce.existing.formula** Trims existing formula . Users plug an existing formula into the function; then, it will undergo the same test as create.formula.
  
-**add.backticks** applies backticks to the variables that require backticks to be employed in a formula as default. Users can also add backticks to all the variables; however, it is not necessary.   
+**add.backtick** applies backticks to the variables that require backticks to be employed in a formula as default. Users can also add backticks to all the variables; however, it is not necessary.   
 
  
 ### Example 
@@ -114,3 +114,13 @@ model.matrix(one.sided$formula, data = dd)
 
 
 
+
+### Reducing an Existing Formula
+
+`reduce.existing.formula()` applies the same quality checks to a formula you already have. It understands main effects, transformations such as `log(x)`, interactions (`x * z`, `x:z`, `x %in% z`, `x/z`), powers of a sum (`(x + z)^2`), removal of a main effect (`. - x`) and the intercept (`+ 0` / `- 1`):
+
+``` r
+reduce.existing.formula(Awareness ~ . - Age, dat = snack.dat)$formula
+
+reduce.existing.formula(Awareness ~ (Age + Gender + Region)^2 - 1, dat = snack.dat)$formula
+```

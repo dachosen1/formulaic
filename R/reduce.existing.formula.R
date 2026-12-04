@@ -1,16 +1,16 @@
 #' Reduce Existing Formula
 #'
-#' The reduce.existing.formula function was designed to perform quality checks and automatic removal of impractical variables can also be accessed when an existing formula has been previously constructed. This method uses natural language processing techniques to deconstruct the components of a formula.
+#' The reduce.existing.formula function was designed to perform quality checks and automatic removal of impractical variables can also be accessed when an existing formula has been previously constructed. The formula is parsed with R's own parser, so transformations such as log(x) or I(x^2) are kept intact. Supported terms are main effects, `.`, transformations, interactions (`x * z`, `x:z`, `x %in% z`, `x/z`), powers of a sum (`(x + z)^2`), removal of a main effect (`. - x`) and the intercept (`+ 0`, `- 1`).
 #'
 #' @param  the.initial.formula is an object of class "formula" or "character" that states the inputs and output in the form y ~ x1 + x2. One-sided formulas (e.g. ~ x1 + x2 or "~ x1 + x2") are also accepted, in which case the outcome is treated as NULL.
-#' @param  dat Data frame, list or environment (or object coercible by as.data.frame to a data frame) containing the variables in the model.
-#' @param  max.input.categories Limits the maximum number of variables that will be employed in the formula.As default it is set at 20, but users can still change at his/her convenience.
+#' @param  dat A data.frame or data.table, or an object coercible to one (matrix, list or environment), containing the variables in the model.
+#' @param  max.input.categories The maximum number of distinct categories a character or factor input may have; inputs with more categories are excluded. The default is 20.
 #' @param  max.outcome.categories.to.search A numeric value. The create.formula function includes a feature that identifies input variables exhibiting a lack of contrast. When reduce = TRUE, these variables are automatically excluded from the resulting formula. This search may be expanded to subsets of the outcome when the number of unique measured values of the outcome is no greater than max.outcome.categories.to.search. In this case, each subset of the outcome will be separately examined, and any inputs that exhibit a lack of contrast within at least one subset will be excluded.
 #' @param  force.main.effects This is a logical value.  When TRUE, the intent is that any term included as an interaction (of multiple variables) must also be listed individually as a main effect.
-#' @param  order.as  rearranges its first argument into ascending or descending order.
-#' @param  include.backtick Add backticks to make a appropriate variable
+#' @param  order.as One of 'as.specified' (default), 'increasing', 'decreasing' or 'column.order'; see create.formula.
+#' @param  include.backtick Either 'as.needed' (the default; add backticks only to non-syntactic names) or 'all'.
 #' @param  format.as The data type of the output.  If not set as "formula", then a character vector will be returned.
-#' @param  envir The path to search. Global environment is default value
+#' @param  envir The environment attached to the returned formula. The global environment is the default.
 #'
 #' @import data.table
 #'
@@ -21,6 +21,9 @@
 #'
 #' reduce.existing.formula(the.initial.formula = the.initial.formula,dat = snack.dat,
 #'   max.input.categories = 30)$formula
+#'
+#' # Drop a variable from "."
+#' reduce.existing.formula(Income ~ . - Age, dat = snack.dat)$formula
 #'
 #' @export
 reduce.existing.formula <-
@@ -55,6 +58,22 @@ reduce.existing.formula <-
       stop("the.initial.formula must contain a '~'.")
     }
 
+    if (missing(dat) || is.null(dat)) {
+      stop("dat must be supplied.")
+    }
+    if (is.matrix(dat) || (is.list(dat) && !is.data.frame(dat))) {
+      dat <- as.data.frame(dat)
+    } else if (is.environment(dat)) {
+      dat <- as.data.frame(as.list(dat))
+    } else if (!is.data.frame(dat)) {
+      stop("dat must be a data.frame, data.table, matrix, list or environment.")
+    }
+
+    has.tilde <- function(x) is.call(x) && identical(x[[1L]], as.name("~"))
+    if (length(the.call) == 3L && (has.tilde(the.call[[2L]]) || has.tilde(the.call[[3L]]))) {
+      stop("the.initial.formula may contain only one '~'.")
+    }
+
     if (length(the.call) == 2L) {
       outcome.name <- NULL
       rhs <- the.call[[2L]]
@@ -81,6 +100,7 @@ reduce.existing.formula <-
       include.backtick = include.backtick,
       format.as = format.as,
       include.intercept = parsed$include.intercept,
+      variables.to.exclude = parsed$removed,
       colon.interactions = parsed$colon.interactions
     )
 
@@ -104,19 +124,20 @@ term_label <- function(term) {
 # or sqrt(a * b) are kept intact.
 #
 # Supported: main effects, transformations, crossed interactions (a * b),
-# colon interactions (a:b, a %in% b), powers of a sum ((a + b + c)^2), and the
-# intercept (+ 0 / - 1).
+# colon interactions (a:b, a %in% b), nesting (a/b), powers of a sum
+# ((a + b + c)^2), removal of a main effect (- a) and the intercept (+ 0 / - 1).
 parse_formula_rhs <- function(rhs) {
   inputs <- list()
   interactions <- list()
   colon.interactions <- list()
+  removed <- list()
   include.intercept <- TRUE
 
   unsupported <- function(term) {
     stop(
       "Unsupported term in formula: ", term_label(term),
       ". reduce.existing.formula supports main effects, transformations such as log(x) or I(x^2), ",
-      "interactions (x * z, x:z, x %in% z), powers of a sum ((x + z)^2) and the intercept (+ 0 / - 1).",
+      "interactions (x * z, x:z, x %in% z, x/z), powers of a sum ((x + z)^2), removal of a main effect (- x) and the intercept (+ 0 / - 1).",
       call. = FALSE
     )
   }
@@ -192,7 +213,18 @@ parse_formula_rhs <- function(rhs) {
         include.intercept <<- FALSE
       }
     } else if (sign < 0) {
-      unsupported(term)
+      # Removing a main effect, e.g. y ~ . - x
+      if (is.structural(term)) {
+        unsupported(term)
+      }
+      removed[[length(removed) + 1L]] <<- term_label(term)
+    } else if (is.op(term, "/")) {
+      # a/b/c is a + a:b + a:b:c
+      lab <- labels(flatten(term, "/"))
+      inputs[[length(inputs) + 1L]] <<- lab[1L]
+      for (k in 2:length(lab)) {
+        colon.interactions[[length(colon.interactions) + 1L]] <<- lab[seq_len(k)]
+      }
     } else if (is.op(term, "*")) {
       interactions[[length(interactions) + 1L]] <<- labels(flatten(term, "*"))
     } else if (is.op(term, ":") || is.op(term, "%in%")) {
@@ -209,11 +241,22 @@ parse_formula_rhs <- function(rhs) {
 
   walk(rhs)
 
+  removed <- unique(unlist(removed))
+  in.interaction <- intersect(removed, unlist(c(interactions, colon.interactions)))
+  if (length(in.interaction) > 0L) {
+    stop(
+      "Cannot remove '", in.interaction[1L], "' because it is also part of an interaction; ",
+      "remove the interaction term instead.",
+      call. = FALSE
+    )
+  }
+
   nul <- function(x) if (length(x) > 0L) x else NULL
   list(
     input.names = if (length(inputs) > 0L) unique(unlist(inputs)) else NULL,
     interactions = nul(interactions),
     colon.interactions = nul(colon.interactions),
+    removed = nul(removed),
     include.intercept = include.intercept
   )
 }

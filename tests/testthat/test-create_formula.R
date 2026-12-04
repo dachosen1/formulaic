@@ -264,3 +264,30 @@ test_that('colon.interactions are written with : and quality checked', {
   expect_equal(formulaic::create.formula("y", "a", colon.interactions = list(c("a", "c")),
                                          format.as = "character")$formula, "y ~ a + a:c")
 })
+
+test_that('variables.to.exclude combined with interactions keeps the inclusion table consistent', {
+  d <- data.frame(y = c(1, 3, 2, 5, 4, 9), x = c(1, 2, 3, 4, 5, 7), z = 1,
+                  f = factor(c("a", "b", "a", "b", "a", "b")))
+  res <- formulaic::create.formula("y", c("x", "z"), dat = d,
+                                   interactions = list(c("x", "f")),
+                                   variables.to.exclude = "f", format.as = "character")
+  expect_equal(res$formula, "y ~ x + z")
+  expect_equal(res$inclusion.table$specified.from,
+               c("input.names", "input.names", "interactions"))
+  expect_equal(res$inclusion.table[variable == "f", exclude.user.specified], TRUE)
+})
+
+test_that("'.' does not include variables used by a transformed outcome", {
+  d <- data.frame(y = c(1, 3, 2, 5, 4, 9), x = c(1, 2, 3, 4, 5, 7), k = c(1, 1, 2, 2, 3, 3))
+  res <- formulaic::create.formula("log(y)", ".", dat = d, format.as = "character")
+  expect_equal(res$formula, "log(y) ~ x + k")
+})
+
+test_that('data is not modified and keys survive', {
+  dt <- data.table::data.table(y = c(1, 3, 2, 5, 4, 9), x = c(1, 2, 3, 4, 5, 7), g = letters[1:6])
+  data.table::setkey(dt, g)
+  before <- data.table::copy(dt)
+  formulaic::create.formula("y", "x", dat = dt, reduce = TRUE)
+  expect_identical(dt, before)
+  expect_equal(data.table::key(dt), "g")
+})

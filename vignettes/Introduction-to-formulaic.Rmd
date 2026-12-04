@@ -80,7 +80,7 @@ The principal advantages of using create.formula are followed:
  
 **reduce.existing.formula** trims an existing formula down. Users plug an existing formula into the function, then it will undergo the same test as create.formula.
  
-**add.backticks** applies backticks the variables needs backticks to be employed in a formula as default. Users can also add backticks to all the variables; however, it is not necessary.   
+**add.backtick** applies backticks the variables needs backticks to be employed in a formula as default. Users can also add backticks to all the variables; however, it is not necessary.   
  
 **formulaic** is useful to create a dynamic formula with multiple features. It not only diminishes the time required for modeling and implementing, but also enriches the quality of the result.
 
@@ -691,7 +691,9 @@ Besides main effects and transformations, **reduce.existing.formula** understand
 | `x * z` | crossed interaction: `x`, `z` and `x:z` |
 | `x:z` | the interaction term only |
 | `x %in% z` | nested term, treated as `x:z` |
+| `x / z` | nesting: `x + x:z` |
 | `(x + z + w)^2` | all main effects and every interaction up to order 2 |
+| `. - x` or `- x` | removes the main effect `x` (not allowed if `x` is also in an interaction) |
 | `- 1` or `+ 0` | removes the intercept |
 
 A colon interaction is reduced like any other term. With the default `force.main.effects = TRUE`, its individual variables are also added as main effects:
@@ -707,6 +709,12 @@ reduce.existing.formula(
   the.initial.formula = Awareness ~ Age:Gender,
   dat = snack.dat,
   force.main.effects = FALSE
+)$formula
+
+# Use "." and drop a variable
+reduce.existing.formula(
+  the.initial.formula = Awareness ~ . - Age,
+  dat = snack.dat
 )$formula
 ```
 

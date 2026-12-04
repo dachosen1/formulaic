@@ -9,7 +9,7 @@
 #' @param interactions A list of character vectors. Each character vector includes the names of the variables that form a single interaction. Specifying interactions = list(c("x", "y"), c("x", "z"), c("y", "z"), c("x", "y", "z")) would lead to the interactions x*y + x*z + y*z + x*y*z.
 #' @param force.main.effects This is a logical value. When TRUE, the intent is that any term included as an interaction (of multiple variables) must also be listed individually as a main effect.
 #' @param reduce A logical value. When dat is not NULL and reduce is TRUE, additional quality checks are performed to examine the input variables. Any input variables that exhibit a lack of contrast will be excluded from the model. This search is global by default but may be conducted separately in subsets of the outcome variables by specifying max.outcome.categories.to.search. Additionally, any input variables that exhibit too many contrasts, as defined by max.input.categories, will also be excluded.
-#' @param max.input.categories Limits the maximum number of variables that will be employed in the formula. As default it is set at 20, but users can still change at his/her convenience.
+#' @param max.input.categories The maximum number of distinct categories a character or factor input may have when reduce = TRUE; inputs with more categories are excluded. The default is 20.
 #' @param max.outcome.categories.to.search A numeric value. The create.formula function includes a feature that identifies input variables exhibiting a lack of contrast. When reduce = TRUE, these variables are automatically excluded from the resulting formula. This search may be expanded to subsets of the outcome when the number of unique measured values of the outcome is no greater than max.outcome.categories.to.search. In this case, each subset of the outcome will be separately examined, and any inputs that exhibit a lack of contrast within at least one subset will be excluded.
 #' @param order.as User can specify the order the input variables in the formula in a variety of ways for patterns: increasing for increasing alphabet order, decreasing for decreasing alphabet order, column.order for as they appear in data, and as.specified for maintaining the user's specified order.
 #' @param include.backtick Add backticks if needed. As default it is set as 'as.needed', which add backticks when only it is needed. The other option is 'all'. The use of include.backtick = "all" is limited to cases in which the output is generated as a character variable. When the output is generated as a formula object, then R automatically removes all unnecessary backticks. That is, it is only compatible when format.as != formula.
@@ -126,8 +126,12 @@ create.formula <-
 
       if (!is.null(input.names)) {
         if ("." %in% input.names | "all" %in% input.names) {
+          outcome.vars <- character(0)
+          if (!is.null(outcome.name)) {
+            outcome.vars <- tryCatch(all.vars(str2lang(outcome.name)), error = function(e) character(0))
+          }
           input.names <-
-            unique(c(input.names[!input.names %in% c(".",'all')], names(dat)))
+            unique(c(input.names[!input.names %in% c(".",'all')], setdiff(names(dat), outcome.vars)))
         }
       }
       if (length(names(dat)) == 0) {
@@ -165,60 +169,6 @@ create.formula <-
       }
 
 
-      if (is.null(variables.to.exclude)) {
-        num.from.variables.to.exclude <- 0
-      }
-
-      if (!is.null(variables.to.exclude)) {
-        if (is.na(variables.to.exclude[1])) {
-          num.from.variables.to.exclude <- 0
-        }
-        num.from.variables.to.exclude <-
-          length(variables.to.exclude[!is.na(variables.to.exclude)])
-      }
-
-      if (is.null(input.names)) {
-        num.from.input.names <- 0
-      }
-
-      if (!is.null(input.names)) {
-        if (is.na(input.names[1])) {
-          num.from.input.names <- 0
-        }
-        num.from.input.names <-
-          length(input.names[!is.na(input.names)])
-      }
-
-      if (is.null(input.patterns)) {
-        num.from.input.patterns <- 0
-      }
-
-      if (!is.null(input.patterns)) {
-        if (is.na(input.patterns[1])) {
-          num.from.input.patterns <- 0
-        }
-        num.from.input.patterns <-
-          length(variable.names.from.patterns[!(variable.names.from.patterns %in% c(input.names))])
-      }
-
-      if (is.null(interactions)) {
-        num.from.interactions <- 0
-      }
-
-      if (!is.null(interactions)) {
-        if (is.na(interactions[1])) {
-          num.from.interactions <- 0
-        }
-        num.from.interactions <-
-          length(unique(unlisted.interactions[!(
-            unlisted.interactions %in% c(
-              input.names,
-              variable.names.from.patterns,
-              variables.to.exclude
-            )
-          )]))
-      }
-
       #Compute inclusion.table
 
       inclusion.table <-
@@ -244,10 +194,10 @@ create.formula <-
       }
       inclusion.table[, class := classes]
       set(inclusion.table, NULL, "order", seq_len(nrow(inclusion.table)))
-      inclusion.table[, specified.from := c(
-        rep.int(x = "input.names", times = num.from.input.names),
-        rep.int(x = "input.patterns", times = num.from.input.patterns),
-        rep.int(x = "interactions", times = num.from.interactions)
+      # Record where each variable came from (first match wins).
+      inclusion.table[, specified.from := ifelse(
+        variable %in% input.names, "input.names",
+        ifelse(variable %in% variable.names.from.patterns, "input.patterns", "interactions")
       )]
 
       inclusion.table[exclude.null.quantity == FALSE, exclude.user.specified := variable %in% variable.names.from.exclude]

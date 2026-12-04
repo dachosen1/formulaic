@@ -37,7 +37,7 @@ create.formula(
 
 \item{reduce}{A logical value. When dat is not NULL and reduce is TRUE, additional quality checks are performed to examine the input variables. Any input variables that exhibit a lack of contrast will be excluded from the model. This search is global by default but may be conducted separately in subsets of the outcome variables by specifying max.outcome.categories.to.search. Additionally, any input variables that exhibit too many contrasts, as defined by max.input.categories, will also be excluded.}
 
-\item{max.input.categories}{Limits the maximum number of variables that will be employed in the formula. As default it is set at 20, but users can still change at his/her convenience.}
+\item{max.input.categories}{The maximum number of distinct categories a character or factor input may have when reduce = TRUE; inputs with more categories are excluded. The default is 20.}
 
 \item{max.outcome.categories.to.search}{A numeric value. The create.formula function includes a feature that identifies input variables exhibiting a lack of contrast. When reduce = TRUE, these variables are automatically excluded from the resulting formula. This search may be expanded to subsets of the outcome when the number of unique measured values of the outcome is no greater than max.outcome.categories.to.search. In this case, each subset of the outcome will be separately examined, and any inputs that exhibit a lack of contrast within at least one subset will be excluded.}
 

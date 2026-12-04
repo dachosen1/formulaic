@@ -26,8 +26,13 @@
   #> Awareness ~ Age + Gender + Age:Gender
   ```
 
+* reduce.existing.formula: Added support for nesting (`f/x`, i.e. `f + f:x`) and for removing a main effect, including from `.` (e.g. `y ~ . - x`).
+
 ### Bug fixes:
-* `reduce.existing.formula()` now parses the formula with R's parser instead of splitting text on `+` and `*`. Terms such as `I(a + b)`, `log(x)` and `sqrt(a * b)` are kept intact (previously they were split apart or dropped), and `- 1` / `+ 0` now correctly remove the intercept. Unsupported terms (`:`, `^`, `/`, `%in%`, parenthesised groups, term removal) now raise an informative error instead of producing a wrong formula.
+* `create.formula()` no longer fails, or silently mislabels `inclusion.table$specified.from`, when `variables.to.exclude` is combined with `interactions`.
+* `.` in `input.names` (and `y ~ .` in `reduce.existing.formula()`) no longer includes the variables used by a transformed outcome such as `log(y)` as predictors.
+* `reduce.existing.formula()` now requires `dat`, coerces a matrix, list or environment to a data.frame so the quality checks actually run, and rejects formulas with more than one `~`.
+* `reduce.existing.formula()` now parses the formula with R's parser instead of splitting text on `+` and `*`. Terms such as `I(a + b)`, `log(x)` and `sqrt(a * b)` are kept intact (previously they were split apart or dropped), and `- 1` / `+ 0` now correctly remove the intercept. Unsupported terms (for example removing an interaction, or a parenthesised group other than `(a + b)^n`) now raise an informative error instead of producing a wrong formula.
 * `reduce.existing.formula()` now applies `envir` to the returned formula.
 * `create.formula()` no longer errors when no inputs are supplied together with `dat` (or when `reduce = TRUE` removes every input); it returns an intercept-only formula.
 * Formulas returned by `create.formula()` now carry the caller's environment rather than the function's internal frame.
@@ -38,7 +43,7 @@
 * Non-character `outcome.name`, `input.names`, or `input.patterns` now error clearly instead of failing downstream.
 
 ### R compatibility:
-* Minimum R version is now 4.0.0.
+* Minimum R version is now 4.0.0; `testthat (>= 3.1.5)` is required to run the tests.
 * `stats` is now declared in `Imports`.
 
 ### Documentation:
